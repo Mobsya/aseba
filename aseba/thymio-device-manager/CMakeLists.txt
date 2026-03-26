@@ -101,7 +101,7 @@ else()
             usbcontext.h
         )
         target_compile_definitions(thymio-device-manager-lib PUBLIC MOBSYA_TDM_ENABLE_USB)
-        target_link_libraries(thymio-device-manager-lib PUBLIC libusb)
+        target_link_libraries(thymio-device-manager-lib PUBLIC tdm_libusb)
     add_compile_definitions(USE_MPARK)
     endif()
 endif()

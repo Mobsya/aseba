@@ -25,6 +25,81 @@ set (CMAKE_PROJECT_VERSION_MINOR 0)
 set(OpenGL_GL_PREFERENCE GLVND)
 
 option(BUILD_THYMIO_DEVICE_MANAGER_ONLY "Configure only the non-Qt thymio-device-manager build" OFF)
+option(MOBSYA_TDM_USE_EXTERNAL_LIBUSB "Use an externally provided libusb only for thymio-device-manager" OFF)
+
+set(MOBSYA_TDM_LIBUSB_ROOT "" CACHE PATH "Root directory of an external libusb installation used only by thymio-device-manager")
+set(MOBSYA_TDM_LIBUSB_INCLUDE_DIR "" CACHE PATH "Include directory for an external libusb used only by thymio-device-manager")
+set(MOBSYA_TDM_LIBUSB_LIBRARY "" CACHE FILEPATH "Library file for an external libusb used only by thymio-device-manager")
+
+function(mobsya_read_libusb_source_version out_var version_header nano_header)
+    if(NOT EXISTS "${version_header}")
+        set(${out_var} "" PARENT_SCOPE)
+        return()
+    endif()
+
+    file(STRINGS "${version_header}" _libusb_version_lines REGEX "^#define LIBUSB_(MAJOR|MINOR|MICRO|NANO|RC) ")
+
+    if(EXISTS "${nano_header}")
+        file(STRINGS "${nano_header}" _libusb_nano_lines REGEX "^#define LIBUSB_NANO ")
+        list(APPEND _libusb_version_lines ${_libusb_nano_lines})
+    endif()
+
+    set(_libusb_major "")
+    set(_libusb_minor "")
+    set(_libusb_micro "")
+    set(_libusb_nano "0")
+    set(_libusb_rc "")
+
+    foreach(_line IN LISTS _libusb_version_lines)
+        if(_line MATCHES "^#define LIBUSB_MAJOR ([0-9]+)$")
+            set(_libusb_major "${CMAKE_MATCH_1}")
+        elseif(_line MATCHES "^#define LIBUSB_MINOR ([0-9]+)$")
+            set(_libusb_minor "${CMAKE_MATCH_1}")
+        elseif(_line MATCHES "^#define LIBUSB_MICRO ([0-9]+)$")
+            set(_libusb_micro "${CMAKE_MATCH_1}")
+        elseif(_line MATCHES "^#define LIBUSB_NANO ([0-9]+)$")
+            set(_libusb_nano "${CMAKE_MATCH_1}")
+        elseif(_line MATCHES "^#define LIBUSB_RC \"([^\"]*)\"$")
+            set(_libusb_rc "${CMAKE_MATCH_1}")
+        endif()
+    endforeach()
+
+    if(_libusb_major STREQUAL "" OR _libusb_minor STREQUAL "" OR _libusb_micro STREQUAL "")
+        set(${out_var} "" PARENT_SCOPE)
+        return()
+    endif()
+
+    set(${out_var} "${_libusb_major}.${_libusb_minor}.${_libusb_micro}.${_libusb_nano}${_libusb_rc}" PARENT_SCOPE)
+endfunction()
+
+function(mobsya_probe_libusb_runtime_version out_var include_dirs library_file)
+    if(NOT library_file OR NOT EXISTS "${library_file}")
+        set(${out_var} "" PARENT_SCOPE)
+        return()
+    endif()
+
+    set(_libusb_probe_dir "${CMAKE_BINARY_DIR}/generated/tdm_libusb/version_probe")
+    file(MAKE_DIRECTORY "${_libusb_probe_dir}")
+    set(_libusb_probe_source "${_libusb_probe_dir}/main.c")
+    file(WRITE "${_libusb_probe_source}" "#include <stdio.h>\n#include <libusb/libusb.h>\nint main(void) {\n    const struct libusb_version* version = libusb_get_version();\n    if(!version) return 1;\n    printf(\"%u.%u.%u.%u%s\", version->major, version->minor, version->micro, version->nano, version->rc);\n    return 0;\n}\n")
+
+    set(_libusb_probe_includes ${include_dirs})
+    string(REPLACE ";" "\\;" _libusb_probe_includes "${_libusb_probe_includes}")
+
+    try_run(_libusb_run_result _libusb_compile_result
+        "${_libusb_probe_dir}/build"
+        "${_libusb_probe_source}"
+        CMAKE_FLAGS "-DINCLUDE_DIRECTORIES=${_libusb_probe_includes}"
+        LINK_LIBRARIES "${library_file}"
+        RUN_OUTPUT_VARIABLE _libusb_run_output)
+
+    if(_libusb_compile_result AND _libusb_run_result EQUAL 0)
+        string(STRIP "${_libusb_run_output}" _libusb_run_output)
+        set(${out_var} "${_libusb_run_output}" PARENT_SCOPE)
+    else()
+        set(${out_var} "" PARENT_SCOPE)
+    endif()
+endfunction()
 
 
 add_compile_options("$<$<C_COMPILER_ID:MSVC>:/utf-8>")
@@ -81,6 +156,101 @@ add_subdirectory(third_party/libusb EXCLUDE_FROM_ALL)
 add_subdirectory(third_party/spdlog EXCLUDE_FROM_ALL)
 add_subdirectory(third_party/expected EXCLUDE_FROM_ALL)
 add_subdirectory(third_party/fmt EXCLUDE_FROM_ALL)
+
+add_library(tdm_libusb INTERFACE)
+set(_tdm_libusb_version "")
+if(MOBSYA_TDM_USE_EXTERNAL_LIBUSB)
+    set(_tdm_libusb_include_dir "${MOBSYA_TDM_LIBUSB_INCLUDE_DIR}")
+    set(_tdm_libusb_library "${MOBSYA_TDM_LIBUSB_LIBRARY}")
+
+    if(MOBSYA_TDM_LIBUSB_ROOT)
+        if(NOT _tdm_libusb_include_dir)
+            find_path(_tdm_libusb_include_dir
+                NAMES libusb/libusb.h libusb.h
+                HINTS "${MOBSYA_TDM_LIBUSB_ROOT}" "${MOBSYA_TDM_LIBUSB_ROOT}/libusb" "${MOBSYA_TDM_LIBUSB_ROOT}/libusb/libusb"
+                NO_DEFAULT_PATH)
+        endif()
+
+        if(NOT _tdm_libusb_include_dir)
+            find_path(_tdm_libusb_include_dir
+                NAMES libusb/libusb.h libusb.h
+                HINTS "${MOBSYA_TDM_LIBUSB_ROOT}"
+                PATH_SUFFIXES include include/libusb include/libusb-1.0 libusb libusb/libusb
+                NO_DEFAULT_PATH)
+        endif()
+
+        if(NOT _tdm_libusb_library)
+            find_library(_tdm_libusb_library
+                NAMES usb-1.0 libusb-1.0 usb libusb
+                HINTS "${MOBSYA_TDM_LIBUSB_ROOT}"
+                PATH_SUFFIXES lib lib64 build build/lib build/libusb)
+        endif()
+    endif()
+
+    if(NOT _tdm_libusb_include_dir)
+        message(FATAL_ERROR "MOBSYA_TDM_USE_EXTERNAL_LIBUSB is ON but no libusb headers were found. Set MOBSYA_TDM_LIBUSB_ROOT or MOBSYA_TDM_LIBUSB_INCLUDE_DIR.")
+    endif()
+
+    if(NOT _tdm_libusb_library)
+        message(FATAL_ERROR "MOBSYA_TDM_USE_EXTERNAL_LIBUSB is ON but no libusb library was found. Set MOBSYA_TDM_LIBUSB_ROOT or MOBSYA_TDM_LIBUSB_LIBRARY.")
+    endif()
+
+    set(MOBSYA_TDM_LIBUSB_INCLUDE_DIR "${_tdm_libusb_include_dir}" CACHE PATH "Include directory for an external libusb used only by thymio-device-manager" FORCE)
+    set(MOBSYA_TDM_LIBUSB_LIBRARY "${_tdm_libusb_library}" CACHE FILEPATH "Library file for an external libusb used only by thymio-device-manager" FORCE)
+
+    set(_tdm_libusb_probe_includes "${_tdm_libusb_include_dir}")
+    if(EXISTS "${_tdm_libusb_include_dir}/libusb/libusb.h")
+        target_include_directories(tdm_libusb INTERFACE "${_tdm_libusb_include_dir}")
+    elseif(EXISTS "${_tdm_libusb_include_dir}/libusb.h")
+        set(_tdm_libusb_compat_dir "${CMAKE_BINARY_DIR}/generated/tdm_libusb/include")
+        file(MAKE_DIRECTORY "${_tdm_libusb_compat_dir}/libusb")
+        file(GENERATE OUTPUT "${_tdm_libusb_compat_dir}/libusb/libusb.h" CONTENT "#pragma once\n#include <libusb.h>\n")
+        target_include_directories(tdm_libusb INTERFACE "${_tdm_libusb_compat_dir}" "${_tdm_libusb_include_dir}")
+        set(_tdm_libusb_probe_includes "${_tdm_libusb_compat_dir};${_tdm_libusb_include_dir}")
+    elseif(EXISTS "${_tdm_libusb_include_dir}/libusb-1.0/libusb.h")
+        set(_tdm_libusb_compat_dir "${CMAKE_BINARY_DIR}/generated/tdm_libusb/include")
+        file(MAKE_DIRECTORY "${_tdm_libusb_compat_dir}/libusb")
+        file(GENERATE OUTPUT "${_tdm_libusb_compat_dir}/libusb/libusb.h" CONTENT "#pragma once\n#include <libusb-1.0/libusb.h>\n")
+        target_include_directories(tdm_libusb INTERFACE "${_tdm_libusb_compat_dir}" "${_tdm_libusb_include_dir}")
+        set(_tdm_libusb_probe_includes "${_tdm_libusb_compat_dir};${_tdm_libusb_include_dir}")
+    else()
+        message(FATAL_ERROR "Unsupported libusb include layout at ${_tdm_libusb_include_dir}. Expected libusb/libusb.h, libusb.h, or libusb-1.0/libusb.h.")
+    endif()
+
+    target_link_libraries(tdm_libusb INTERFACE "${_tdm_libusb_library}")
+    mobsya_probe_libusb_runtime_version(_tdm_libusb_version "${_tdm_libusb_probe_includes}" "${_tdm_libusb_library}")
+    if(NOT _tdm_libusb_version)
+        mobsya_read_libusb_source_version(_tdm_libusb_version
+            "${_tdm_libusb_include_dir}/version.h"
+            "${_tdm_libusb_include_dir}/version_nano.h")
+    endif()
+    if(NOT _tdm_libusb_version)
+        mobsya_read_libusb_source_version(_tdm_libusb_version
+            "${_tdm_libusb_include_dir}/libusb/version.h"
+            "${_tdm_libusb_include_dir}/libusb/version_nano.h")
+    endif()
+    if(NOT _tdm_libusb_version AND MOBSYA_TDM_LIBUSB_ROOT)
+        mobsya_read_libusb_source_version(_tdm_libusb_version
+            "${MOBSYA_TDM_LIBUSB_ROOT}/libusb/libusb/version.h"
+            "${MOBSYA_TDM_LIBUSB_ROOT}/libusb/libusb/version_nano.h")
+    endif()
+    if(_tdm_libusb_version)
+        message(STATUS "thymio-device-manager will use external libusb ${_tdm_libusb_version}: ${_tdm_libusb_library}")
+    else()
+        message(STATUS "thymio-device-manager will use external libusb (version unknown): ${_tdm_libusb_library}")
+    endif()
+else()
+    target_link_libraries(tdm_libusb INTERFACE libusb)
+    mobsya_read_libusb_source_version(_tdm_libusb_version
+        "${PROJECT_SOURCE_DIR}/third_party/libusb/libusb/libusb/version.h"
+        "${PROJECT_SOURCE_DIR}/third_party/libusb/libusb/libusb/version_nano.h")
+    if(_tdm_libusb_version)
+        message(STATUS "thymio-device-manager will use vendored libusb ${_tdm_libusb_version}")
+    else()
+        message(STATUS "thymio-device-manager will use vendored libusb (version unknown)")
+    endif()
+endif()
+
 if(NOT BUILD_THYMIO_DEVICE_MANAGER_ONLY)
     add_subdirectory(third_party/qtzeroconf EXCLUDE_FROM_ALL)
     add_subdirectory(third_party/qt-solutions EXCLUDE_FROM_ALL)
