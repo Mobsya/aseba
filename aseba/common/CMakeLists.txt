@@ -12,6 +12,6 @@ add_library(asebacommon STATIC
 set_target_properties(asebacommon PROPERTIES VERSION ${LIB_VERSION_STRING})
 target_link_libraries(asebacommon PUBLIC aseba_conf)
 
-if(NOT ANDROID)
+if(NOT ANDROID AND NOT BUILD_THYMIO_DEVICE_MANAGER_ONLY)
     add_subdirectory(about)
 endif()

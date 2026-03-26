@@ -24,9 +24,16 @@ set (CMAKE_PROJECT_VERSION_MAJOR 2)
 set (CMAKE_PROJECT_VERSION_MINOR 0)
 set(OpenGL_GL_PREFERENCE GLVND)
 
+option(BUILD_THYMIO_DEVICE_MANAGER_ONLY "Configure only the non-Qt thymio-device-manager build" OFF)
+
 
 add_compile_options("$<$<C_COMPILER_ID:MSVC>:/utf-8>")
 add_compile_options("$<$<CXX_COMPILER_ID:MSVC>:/utf-8>")
+
+if(APPLE)
+    add_compile_definitions(_LIBCPP_ENABLE_CXX17_REMOVED_UNARY_BINARY_FUNCTION)
+    add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:-Wno-enum-constexpr-conversion>")
+endif()
 
 
 
@@ -49,13 +56,17 @@ include(CMakeModules/cpp_features.cmake)
 include(CMakeModules/workarounds.cmake)
 include(CMakeModules/aseba_conf.cmake)
 include(CMakeModules/codesign.cmake)
-include(CMakeModules/deployqt.cmake)
+if(NOT BUILD_THYMIO_DEVICE_MANAGER_ONLY)
+    include(CMakeModules/deployqt.cmake)
+endif()
 include(CMakeModules/CMakeQuery.cmake)
 
 if(NOT ANDROID)
     if(NOT IOS)
     include(CMakeModules/boost.cmake)
-    include(CMakeModules/enki.cmake)
+    if(NOT BUILD_THYMIO_DEVICE_MANAGER_ONLY)
+        include(CMakeModules/enki.cmake)
+    endif()
     endif()
     find_package(Threads REQUIRED)
 endif()
@@ -67,12 +78,14 @@ endif()
 
 add_subdirectory(third_party/catch2 EXCLUDE_FROM_ALL)
 add_subdirectory(third_party/libusb EXCLUDE_FROM_ALL)
-add_subdirectory(third_party/qtzeroconf EXCLUDE_FROM_ALL)
 add_subdirectory(third_party/spdlog EXCLUDE_FROM_ALL)
 add_subdirectory(third_party/expected EXCLUDE_FROM_ALL)
 add_subdirectory(third_party/fmt EXCLUDE_FROM_ALL)
-add_subdirectory(third_party/qt-solutions EXCLUDE_FROM_ALL)
-add_subdirectory(third_party/quazip EXCLUDE_FROM_ALL)
+if(NOT BUILD_THYMIO_DEVICE_MANAGER_ONLY)
+    add_subdirectory(third_party/qtzeroconf EXCLUDE_FROM_ALL)
+    add_subdirectory(third_party/qt-solutions EXCLUDE_FROM_ALL)
+    add_subdirectory(third_party/quazip EXCLUDE_FROM_ALL)
+endif()
 
 SET(BUILD_SHARED_LIBS_CACHED ${BUILD_SHARED_LIBS} CACHE BOOL "" FORCE)
 SET(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
@@ -134,16 +147,18 @@ endif()
 
 
 # Qt
-find_package(Qt5 OPTIONAL_COMPONENTS Core Gui Widgets OpenGL Network Concurrent Xml Svg Test LinguistTools Charts)
+if(NOT BUILD_THYMIO_DEVICE_MANAGER_ONLY)
+    find_package(Qt5 OPTIONAL_COMPONENTS Core Gui Widgets OpenGL Network Concurrent Xml Svg Test LinguistTools Charts)
 
-if (NOT ANDROID AND NOT IOS)
-    find_package(Qt5Help)
+    if (NOT ANDROID AND NOT IOS)
+        find_package(Qt5Help)
+    endif()
+
+    if (UNIX AND NOT APPLE AND NOT ANDROID)
+        find_package(Qt5X11Extras)
+        find_package(Qt5DBus)
+    endif ()
 endif()
-
-if (UNIX AND NOT APPLE AND NOT ANDROID)
-    find_package(Qt5X11Extras)
-    find_package(Qt5DBus)
-endif ()
 
 # Zeroconf
 if (NOT ANDROID AND NOT IOS)
@@ -197,22 +212,28 @@ include(CPack)
 add_subdirectory(aseba)
 
 if(NOT ANDROID AND NOT IOS)
-    add_subdirectory(js)
+    if(NOT BUILD_THYMIO_DEVICE_MANAGER_ONLY)
+        add_subdirectory(js)
+    endif()
 endif()
 
 if(NOT ANDROID AND NOT IOS)
     # Unit tests
-    add_subdirectory(tests)
+    if(NOT BUILD_THYMIO_DEVICE_MANAGER_ONLY)
+        add_subdirectory(tests)
+    endif()
 endif()
 
 
 # User entries
 if (UNIX)
-    add_subdirectory(menu)
+    if(NOT BUILD_THYMIO_DEVICE_MANAGER_ONLY)
+        add_subdirectory(menu)
+    endif()
 endif()
 
 find_package(Python3)
-if(Python3_EXECUTABLE)
+if(Python3_EXECUTABLE AND NOT BUILD_THYMIO_DEVICE_MANAGER_ONLY)
     find_package(Qt5LinguistTools REQUIRED)
     configure_file(
         "${PROJECT_SOURCE_DIR}/maintainer/translations/langs.py"

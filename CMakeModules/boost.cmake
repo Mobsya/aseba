@@ -8,7 +8,7 @@ if(WIN32)
 endif()
 if(NOT WIN32 AND NOT Boost_FOUND)
     include( ExternalProject )
-    set( boost_URL "https://boostorg.jfrog.io/artifactory/main/release/1.73.0/source/boost_1_73_0.tar.gz" )
+    set( boost_URL "https://archives.boost.io/release/1.73.0/source/boost_1_73_0.tar.gz" )
     set( boost_SHA256 "9995e192e68528793755692917f9eb6422f3052a53c5e13ba278a228af6c7acf" )
     set( boost_bootstrap ./bootstrap.sh)
     set( boost_b2 ./b2 )
@@ -26,8 +26,8 @@ if(NOT WIN32 AND NOT Boost_FOUND)
             CONFIGURE_COMMAND ${boost_bootstrap}
                 --prefix=${boost_INSTALL}
             BUILD_COMMAND
-            ${boost_b2} install cxxflags=-fPIC cflags=-fPIC link=static variant=release threading=multi runtime-link=static
-                --with-chrono --with-system --with-thread --with-date_time --with-regex --with-serialization --with-program_options --with-filesystem --with-python
+            ${boost_b2} install cxxflags=-fPIC\ -Wno-enum-constexpr-conversion\ -D_LIBCPP_ENABLE_CXX17_REMOVED_UNARY_BINARY_FUNCTION cflags=-fPIC link=static variant=release threading=multi runtime-link=static
+                --with-chrono --with-system --with-thread --with-date_time --with-regex --with-serialization --with-program_options --with-filesystem
             INSTALL_COMMAND ""
             INSTALL_DIR ${boost_INSTALL}
 
@@ -40,7 +40,6 @@ if(NOT WIN32 AND NOT Boost_FOUND)
                     ${boost_LIB_DIR}/libboost_regex${boost_LIBRARY_SUFFIX}
                     ${boost_LIB_DIR}/libboost_thread${boost_LIBRARY_SUFFIX}
                     ${boost_LIB_DIR}/libboost_serialization${boost_LIBRARY_SUFFIX}
-                    ${boost_LIB_DIR}/libboost_python27${boost_LIBRARY_SUFFIX}
             )
 
     file(MAKE_DIRECTORY ${boost_INCLUDE_DIR})
@@ -87,11 +86,6 @@ if(NOT WIN32 AND NOT Boost_FOUND)
     set_property( TARGET Boost::thread PROPERTY INTERFACE_INCLUDE_DIRECTORIES ${boost_INCLUDE_DIR} )
     add_dependencies( Boost::thread external_boost )
 
-    add_library( Boost::python27 STATIC IMPORTED )
-    set_property( TARGET Boost::python27 PROPERTY IMPORTED_LOCATION ${boost_LIB_DIR}/libboost_python27${boost_LIBRARY_SUFFIX} )
-    set_property( TARGET Boost::python27 PROPERTY INTERFACE_INCLUDE_DIRECTORIES ${boost_INCLUDE_DIR} )
-    add_dependencies( Boost::python27 external_boost )
-
     add_library( Boost::serialization STATIC IMPORTED )
     set_property( TARGET Boost::serialization PROPERTY IMPORTED_LOCATION ${boost_LIB_DIR}/libboost_serialization${boost_LIBRARY_SUFFIX} )
     set_property( TARGET Boost::serialization PROPERTY INTERFACE_INCLUDE_DIRECTORIES ${boost_INCLUDE_DIR} )
@@ -102,4 +96,3 @@ add_library(Boost::asio IMPORTED INTERFACE)
 set_property(TARGET Boost::asio PROPERTY INTERFACE_LINK_LIBRARIES Boost::system Boost::regex)
 add_library( Boost::beast IMPORTED INTERFACE)
 set_property(TARGET Boost::beast PROPERTY INTERFACE_LINK_LIBRARIES Boost::asio)
-
