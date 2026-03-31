@@ -1,11 +1,12 @@
 #pragma once
 #include <boost/asio.hpp>
 #include <boost/beast/core.hpp>
-#include <boost/beast/core/handler_ptr.hpp>
 #include <aseba/common/msg/msg.h>
 #include <boost/endian/arithmetic.hpp>
 #include <boost/endian/conversion.hpp>
+#include <cstring>
 #include <iostream>
+#include <memory>
 
 namespace mobsya {
 
@@ -31,15 +32,18 @@ template <class AsyncReadStream, class Handler>
 class read_aseba_message_op {
     struct state {
         AsyncReadStream& stream;
+        Handler handler;
         uint16_t size = 0;
         uint16_t source = 0;
         uint16_t type = 0;
         char headerBuffer[6];
         Aseba::Message::SerializationBuffer dataBuffer;
 
-        explicit state(Handler const&, AsyncReadStream& stream) : stream(stream) {}
+        template <class DeducedHandler>
+        explicit state(AsyncReadStream& stream, DeducedHandler&& handler)
+            : stream(stream), handler(std::forward<DeducedHandler>(handler)) {}
     };
-    boost::beast::handler_ptr<state, Handler> m_p;
+    std::shared_ptr<state> m_p;
 
 public:
     read_aseba_message_op(read_aseba_message_op&&) = default;
@@ -47,19 +51,19 @@ public:
 
     template <class DeducedHandler, class... Args>
     read_aseba_message_op(AsyncReadStream& stream, DeducedHandler&& handler)
-        : m_p(std::forward<DeducedHandler>(handler), stream) {}
+        : m_p(std::make_shared<state>(stream, std::forward<DeducedHandler>(handler))) {}
 
     using allocator_type = boost::asio::associated_allocator_t<Handler>;
 
     allocator_type get_allocator() const noexcept {
-        return boost::asio::get_associated_allocator(m_p.handler());
+        return boost::asio::get_associated_allocator(m_p->handler);
     }
 
     using executor_type =
         boost::asio::associated_executor_t<Handler, decltype(std::declval<AsyncReadStream&>().get_executor())>;
 
     executor_type get_executor() const noexcept {
-        return boost::asio::get_associated_executor(m_p.handler(), m_p->stream.get_executor());
+        return boost::asio::get_associated_executor(m_p->handler, m_p->stream.get_executor());
     }
 
     void operator()() {
@@ -79,9 +83,12 @@ public:
 
         if(!ec && state.size == 0) {
             assert(bytes_transferred == 6);
-            state.size = boost::endian::little_to_native(*reinterpret_cast<uint16_t*>(state.headerBuffer));
-            state.source = boost::endian::little_to_native(*reinterpret_cast<uint16_t*>(state.headerBuffer + 2));
-            state.type = boost::endian::little_to_native(*reinterpret_cast<uint16_t*>(state.headerBuffer + 4));
+            std::memcpy(&state.size, state.headerBuffer, sizeof(state.size));
+            std::memcpy(&state.source, state.headerBuffer + 2, sizeof(state.source));
+            std::memcpy(&state.type, state.headerBuffer + 4, sizeof(state.type));
+            state.size = boost::endian::little_to_native(state.size);
+            state.source = boost::endian::little_to_native(state.source);
+            state.type = boost::endian::little_to_native(state.type);
             state.dataBuffer.rawData.resize(state.size);
             if(state.size != 0)
                 return boost::asio::async_read(state.stream, boost::asio::buffer(state.dataBuffer.rawData),
@@ -92,10 +99,14 @@ public:
         if(!ec && bytes_transferred == state.size) {
             auto msg =
                 std::shared_ptr<Aseba::Message>(Aseba::Message::create(state.source, state.type, state.dataBuffer));
-            m_p.invoke(ec, std::move(msg));
+            auto handler = std::move(m_p->handler);
+            m_p.reset();
+            handler(ec, std::move(msg));
             return;
         }
-        m_p.invoke(ec, std::shared_ptr<Aseba::Message>{});
+        auto handler = std::move(m_p->handler);
+        m_p.reset();
+        handler(ec, std::shared_ptr<Aseba::Message>{});
     }
 };
 }  // namespace mobsya

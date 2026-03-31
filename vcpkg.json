@@ -1,7 +1,7 @@
 {
     "name": "demo",
     "version": "1.0.0",
-    "builtin-baseline": "456b97564391c78f0c61d8e8b617042aa7ae77bf",
+    "builtin-baseline": "c3867e714dd3a51c272826eea77267876517ed99",
     "dependencies": [
 		"openssl",
 		"zlib",
@@ -9,7 +9,6 @@
 		"boost-program-options",
 		"boost-filesystem",
 		"boost-scope-exit",
-		"boost-asio",
 		"boost-uuid",
 		"boost-asio",
 		"boost-date-time",

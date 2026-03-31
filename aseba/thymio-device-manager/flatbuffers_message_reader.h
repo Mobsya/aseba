@@ -1,9 +1,9 @@
 #pragma once
 #include <boost/asio.hpp>
 #include <boost/beast/core.hpp>
-#include <boost/beast/core/handler_ptr.hpp>
 #include <aseba/flatbuffers/thymio_generated.h>
 #include <aseba/flatbuffers/fb_message_ptr.h>
+#include <memory>
 #include "log.h"
 #include "tdm.h"
 
@@ -32,12 +32,15 @@ template <class AsyncReadStream, class Handler>
 class read_flatbuffers_message_op {
     struct state {
         AsyncReadStream& stream;
+        Handler handler;
         char sizeBuffer[4];
         std::vector<uint8_t> dataBuffer;
 
-        explicit state(Handler const&, AsyncReadStream& stream) : stream(stream) {}
+        template <class DeducedHandler>
+        explicit state(AsyncReadStream& stream, DeducedHandler&& handler)
+            : stream(stream), handler(std::forward<DeducedHandler>(handler)) {}
     };
-    boost::beast::handler_ptr<state, Handler> m_p;
+    std::shared_ptr<state> m_p;
 
 public:
     read_flatbuffers_message_op(read_flatbuffers_message_op&&) = default;
@@ -45,19 +48,19 @@ public:
 
     template <class DeducedHandler, class... Args>
     read_flatbuffers_message_op(AsyncReadStream& stream, DeducedHandler&& handler)
-        : m_p(std::forward<DeducedHandler>(handler), stream) {}
+        : m_p(std::make_shared<state>(stream, std::forward<DeducedHandler>(handler))) {}
 
     using allocator_type = boost::asio::associated_allocator_t<Handler>;
 
     allocator_type get_allocator() const noexcept {
-        return boost::asio::get_associated_allocator(m_p.handler());
+        return boost::asio::get_associated_allocator(m_p->handler);
     }
 
     using executor_type =
         boost::asio::associated_executor_t<Handler, decltype(std::declval<AsyncReadStream&>().get_executor())>;
 
     executor_type get_executor() const noexcept {
-        return boost::asio::get_associated_executor(m_p.handler(), m_p->stream.get_executor());
+        return boost::asio::get_associated_executor(m_p->handler, m_p->stream.get_executor());
     }
 
     void operator()() {
@@ -76,7 +79,9 @@ public:
             assert(bytes_transferred == 4);
             auto size = reinterpret_cast<uint32_t&>(state.sizeBuffer);
             if(size > tdm::maxAppEndPointMessageSize) {
-                m_p.invoke(boost::asio::error::make_error_code(boost::asio::error::message_size), fb_message_ptr{});
+                auto handler = std::move(m_p->handler);
+                m_p.reset();
+                handler(boost::asio::error::make_error_code(boost::asio::error::message_size), fb_message_ptr{});
                 return;
             }
             state.dataBuffer.resize(size);
@@ -85,16 +90,23 @@ public:
                 boost::asio::transfer_exactly(std::min(size, tdm::maxAppEndPointMessageSize)), std::move(*this));
         }
         if(bytes_transferred != state.dataBuffer.size()) {
-            m_p.invoke(ec, fb_message_ptr{});
+            auto handler = std::move(m_p->handler);
+            m_p.reset();
+            handler(ec, fb_message_ptr{});
             return;
         }
         auto& b = state.dataBuffer;
         flatbuffers::Verifier verifier(b.data(), b.size());
         if(!fb::VerifyMessageBuffer(verifier)) {
-            m_p.invoke(boost::system::errc::make_error_code(boost::system::errc::bad_message), fb_message_ptr{});
+            auto handler = std::move(m_p->handler);
+            m_p.reset();
+            handler(boost::system::errc::make_error_code(boost::system::errc::bad_message), fb_message_ptr{});
             return;
         }
-        m_p.invoke(ec, fb_message_ptr(std::move(b)));
+        auto handler = std::move(m_p->handler);
+        auto message = fb_message_ptr(std::move(b));
+        m_p.reset();
+        handler(ec, std::move(message));
     }
 };
 }  // namespace mobsya

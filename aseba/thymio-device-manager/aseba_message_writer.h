@@ -1,10 +1,11 @@
 #pragma once
 #include <boost/asio.hpp>
 #include <boost/beast.hpp>
-#include <boost/beast/core/handler_ptr.hpp>
 #include <aseba/common/msg/msg.h>
 #include <boost/endian/arithmetic.hpp>
+#include <cstring>
 #include <iostream>
+#include <memory>
 #include "log.h"
 
 namespace mobsya {
@@ -13,7 +14,7 @@ template <class AsyncWriteStream, class Handler>
 class write_aseba_message_op;
 
 
-using write_aseba_message_op_cb_t = void(boost::system::error_code, std::shared_ptr<Aseba::Message>);
+using write_aseba_message_op_cb_t = void(boost::system::error_code);
 
 template <class AsyncWriteStream, class CompletionToken>
 BOOST_ASIO_INITFN_RESULT_TYPE(CompletionToken, write_aseba_message_op_cb_t)
@@ -33,18 +34,21 @@ template <class AsyncWriteStream, class Handler>
 class write_aseba_message_op {
     struct state {
         AsyncWriteStream& stream;
+        Handler handler;
         Aseba::Message::SerializationBuffer buffer;
 
-        explicit state(Handler const&, AsyncWriteStream& stream, const Aseba::Message& msg) : stream(stream) {
+        template <class DeducedHandler>
+        explicit state(AsyncWriteStream& stream, const Aseba::Message& msg, DeducedHandler&& handler)
+            : stream(stream), handler(std::forward<DeducedHandler>(handler)) {
             buffer.add(uint16_t{0});
             buffer.add(msg.source);
             buffer.add(msg.type);
             msg.serializeSpecific(buffer);
-            uint16_t& size = *(reinterpret_cast<uint16_t*>(buffer.rawData.data()));
-            size = boost::endian::native_to_little(static_cast<uint16_t>(buffer.rawData.size()) - 6);
+            const auto size = boost::endian::native_to_little(static_cast<uint16_t>(buffer.rawData.size()) - 6);
+            std::memcpy(buffer.rawData.data(), &size, sizeof(size));
         }
     };
-    boost::beast::handler_ptr<state, Handler> m_p;
+    std::shared_ptr<state> m_p;
 
 public:
     write_aseba_message_op(write_aseba_message_op&&) = default;
@@ -52,19 +56,19 @@ public:
 
     template <class DeducedHandler, class... Args>
     write_aseba_message_op(AsyncWriteStream& stream, const Aseba::Message& msg, DeducedHandler&& handler)
-        : m_p(std::forward<DeducedHandler>(handler), stream, msg) {}
+        : m_p(std::make_shared<state>(stream, msg, std::forward<DeducedHandler>(handler))) {}
 
     using allocator_type = boost::asio::associated_allocator_t<Handler>;
 
     allocator_type get_allocator() const noexcept {
-        return boost::asio::get_associated_allocator(m_p.handler());
+        return boost::asio::get_associated_allocator(m_p->handler);
     }
 
     using executor_type =
         boost::asio::associated_executor_t<Handler, decltype(std::declval<AsyncWriteStream&>().get_executor())>;
 
     executor_type get_executor() const noexcept {
-        return (boost::asio::get_associated_executor)(m_p.handler(), m_p->stream.get_executor());
+        return (boost::asio::get_associated_executor)(m_p->handler, m_p->stream.get_executor());
     }
 
     void operator()() {
@@ -75,7 +79,9 @@ public:
     }
 
     void operator()(boost::system::error_code ec, std::size_t) {
-        m_p.invoke(ec);
+        auto handler = std::move(m_p->handler);
+        m_p.reset();
+        handler(ec);
     }
 };
 
@@ -86,8 +92,8 @@ void write_aseba_message(WriteStream& stream, const Aseba::Message& msg, boost::
     buffer.add(msg.source);
     buffer.add(msg.type);
     msg.serializeSpecific(buffer);
-    uint16_t& size = *(reinterpret_cast<uint16_t*>(buffer.rawData.data()));
-    size = boost::endian::native_to_little(static_cast<uint16_t>(buffer.rawData.size()) - 6);
+    const auto size = boost::endian::native_to_little(static_cast<uint16_t>(buffer.rawData.size()) - 6);
+    std::memcpy(buffer.rawData.data(), &size, sizeof(size));
     auto s = ::write(stream.native_handle(), buffer.rawData.data(), buffer.rawData.size());
     if(s != size + 6)
         ec = boost::asio::error::basic_errors::in_progress;

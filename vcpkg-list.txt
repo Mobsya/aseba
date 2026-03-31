@@ -5,7 +5,6 @@ boost-filesystem
 boost-scope-exit
 boost-asio
 boost-uuid
-boost-asio
 boost-date-time
 boost-thread
 boost-beast

@@ -1,15 +1,18 @@
+set(MOBSYA_BOOST_VERSION "1.90.0")
+string(REPLACE "." "_" MOBSYA_BOOST_VERSION_UNDERSCORES "${MOBSYA_BOOST_VERSION}")
+
 if (NOT BUILD_SHARED_LIBS)
     set(Boost_USE_STATIC_LIBS   ON)
 endif()
-find_package(Boost 1.73 COMPONENTS chrono system filesystem thread regex date_time program_options OPTIONAL_COMPONENTS python27)
+find_package(Boost ${MOBSYA_BOOST_VERSION} COMPONENTS chrono system filesystem thread regex date_time program_options)
 add_definitions(-DBOOST_ALL_NO_LIB)
 if(WIN32)
     add_definitions(-DBOOST_USE_WINDOWS_H)
 endif()
 if(NOT WIN32 AND NOT Boost_FOUND)
     include( ExternalProject )
-    set( boost_URL "https://archives.boost.io/release/1.73.0/source/boost_1_73_0.tar.gz" )
-    set( boost_SHA256 "9995e192e68528793755692917f9eb6422f3052a53c5e13ba278a228af6c7acf" )
+    set( boost_URL "https://archives.boost.io/release/${MOBSYA_BOOST_VERSION}/source/boost_${MOBSYA_BOOST_VERSION_UNDERSCORES}.tar.gz" )
+    set( boost_SHA256 "5e93d582aff26868d581a52ae78c7d8edf3f3064742c6e77901a1f18a437eea9" )
     set( boost_bootstrap ./bootstrap.sh)
     set( boost_b2 ./b2 )
     set( boost_INSTALL ${CMAKE_BINARY_DIR}/third_party/boost )
@@ -17,6 +20,14 @@ if(NOT WIN32 AND NOT Boost_FOUND)
     set( boost_LIB_DIR ${boost_INSTALL}/lib )
 
     set( boost_LIBRARY_SUFFIX .a )
+    set( boost_B2_RUNTIME_LINK runtime-link=static )
+    set( boost_B2_TOOLSET )
+    set( boost_B2_LINKFLAGS )
+    if(APPLE)
+        set( boost_B2_TOOLSET toolset=clang )
+        set( boost_B2_RUNTIME_LINK )
+        set( boost_B2_LINKFLAGS linkflags=-stdlib=libc++ )
+    endif()
 
     ExternalProject_Add( external_boost
             PREFIX boost
@@ -26,7 +37,7 @@ if(NOT WIN32 AND NOT Boost_FOUND)
             CONFIGURE_COMMAND ${boost_bootstrap}
                 --prefix=${boost_INSTALL}
             BUILD_COMMAND
-            ${boost_b2} install cxxflags=-fPIC\ -Wno-enum-constexpr-conversion\ -D_LIBCPP_ENABLE_CXX17_REMOVED_UNARY_BINARY_FUNCTION cflags=-fPIC link=static variant=release threading=multi runtime-link=static
+            ${boost_b2} install ${boost_B2_TOOLSET} cxxflags=-fPIC\ -std=c++17\ -Wno-enum-constexpr-conversion\ -D_LIBCPP_ENABLE_CXX17_REMOVED_UNARY_BINARY_FUNCTION cflags=-fPIC ${boost_B2_LINKFLAGS} link=static variant=release threading=multi ${boost_B2_RUNTIME_LINK}
                 --with-chrono --with-system --with-thread --with-date_time --with-regex --with-serialization --with-program_options --with-filesystem
             INSTALL_COMMAND ""
             INSTALL_DIR ${boost_INSTALL}
@@ -34,7 +45,6 @@ if(NOT WIN32 AND NOT Boost_FOUND)
             BUILD_BYPRODUCTS
                     ${boost_LIB_DIR}/libboost_chrono${boost_LIBRARY_SUFFIX}
                     ${boost_LIB_DIR}/libboost_date_time${boost_LIBRARY_SUFFIX}
-                    ${boost_LIB_DIR}/libboost_system${boost_LIBRARY_SUFFIX}
                     ${boost_LIB_DIR}/libboost_program_options${boost_LIBRARY_SUFFIX}
                     ${boost_LIB_DIR}/libboost_filesystem${boost_LIBRARY_SUFFIX}
                     ${boost_LIB_DIR}/libboost_regex${boost_LIBRARY_SUFFIX}
@@ -58,8 +68,7 @@ if(NOT WIN32 AND NOT Boost_FOUND)
     set_property( TARGET Boost::date_time PROPERTY INTERFACE_INCLUDE_DIRECTORIES ${boost_INCLUDE_DIR} )
     add_dependencies( Boost::date_time external_boost )
 
-    add_library( Boost::system STATIC IMPORTED )
-    set_property( TARGET Boost::system PROPERTY IMPORTED_LOCATION ${boost_LIB_DIR}/libboost_system${boost_LIBRARY_SUFFIX} )
+    add_library( Boost::system INTERFACE IMPORTED )
     set_property( TARGET Boost::system PROPERTY INTERFACE_INCLUDE_DIRECTORIES ${boost_INCLUDE_DIR} )
     add_dependencies( Boost::system external_boost )
 
@@ -82,7 +91,7 @@ if(NOT WIN32 AND NOT Boost_FOUND)
 
     add_library( Boost::thread STATIC IMPORTED )
     set_property( TARGET Boost::thread PROPERTY IMPORTED_LOCATION ${boost_LIB_DIR}/libboost_thread${boost_LIBRARY_SUFFIX} )
-    set_property( TARGET Boost::thread PROPERTY INTERFACE_LINK_LIBRARIES Boost::system )
+    set_property( TARGET Boost::thread PROPERTY INTERFACE_LINK_LIBRARIES Boost::system Threads::Threads )
     set_property( TARGET Boost::thread PROPERTY INTERFACE_INCLUDE_DIRECTORIES ${boost_INCLUDE_DIR} )
     add_dependencies( Boost::thread external_boost )
 

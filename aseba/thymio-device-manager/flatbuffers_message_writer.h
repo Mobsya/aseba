@@ -1,8 +1,8 @@
 #pragma once
 #include <boost/asio.hpp>
 #include <boost/beast/core.hpp>
-#include <boost/beast/core/handler_ptr.hpp>
 #include <aseba/flatbuffers/thymio_generated.h>
+#include <memory>
 
 namespace mobsya {
 
@@ -32,13 +32,15 @@ template <class AsyncWriteStream, class Handler>
 class write_flatbuffer_message_op {
     struct state {
         AsyncWriteStream& stream;
+        Handler handler;
         const flatbuffers::DetachedBuffer& buffer;
         uint32_t size;
 
-        explicit state(Handler const&, AsyncWriteStream& stream, const flatbuffers::DetachedBuffer& buffer)
-            : stream(stream), buffer(buffer), size(uint32_t(buffer.size())) {}
+        template <class DeducedHandler>
+        explicit state(AsyncWriteStream& stream, const flatbuffers::DetachedBuffer& buffer, DeducedHandler&& handler)
+            : stream(stream), handler(std::forward<DeducedHandler>(handler)), buffer(buffer), size(uint32_t(buffer.size())) {}
     };
-    boost::beast::handler_ptr<state, Handler> m_p;
+    std::shared_ptr<state> m_p;
 
 public:
     write_flatbuffer_message_op(write_flatbuffer_message_op&&) = default;
@@ -47,19 +49,19 @@ public:
     template <class DeducedHandler, class... Args>
     write_flatbuffer_message_op(AsyncWriteStream& stream, const flatbuffers::DetachedBuffer& buffer,
                                 DeducedHandler&& handler)
-        : m_p(std::forward<DeducedHandler>(handler), stream, buffer) {}
+        : m_p(std::make_shared<state>(stream, buffer, std::forward<DeducedHandler>(handler))) {}
 
     using allocator_type = boost::asio::associated_allocator_t<Handler>;
 
     allocator_type get_allocator() const noexcept {
-        return boost::asio::get_associated_allocator(m_p.handler());
+        return boost::asio::get_associated_allocator(m_p->handler);
     }
 
     using executor_type =
         boost::asio::associated_executor_t<Handler, decltype(std::declval<AsyncWriteStream&>().get_executor())>;
 
     executor_type get_executor() const noexcept {
-        return (boost::asio::get_associated_executor)(m_p.handler(), m_p->stream.get_executor());
+        return (boost::asio::get_associated_executor)(m_p->handler, m_p->stream.get_executor());
     }
 
     void operator()() {
@@ -73,7 +75,9 @@ public:
     }
 
     void operator()(boost::system::error_code ec, std::size_t) {
-        m_p.invoke(ec);
+        auto handler = std::move(m_p->handler);
+        m_p.reset();
+        handler(ec);
     }
 };
 

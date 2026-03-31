@@ -4,6 +4,7 @@
 #include <boost/uuid/uuid_generators.hpp>
 #include <boost/uuid/uuid_io.hpp>  //for fmt
 #include <aseba/flatbuffers/thymio_generated.h>
+#include <cstring>
 
 namespace mobsya {
 class node_id : public boost::uuids::uuid {
@@ -22,7 +23,9 @@ public:
 
     /*Return a short node id compatible with thyimio 2, but with much less entropy*/
     uint16_t short_for_thymio2() const {
-        return *reinterpret_cast<const uint16_t*>(data);
+        uint16_t value = 0;
+        std::memcpy(&value, data, sizeof(value));
+        return value;
     }
 };
 }  // namespace mobsya

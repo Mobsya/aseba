@@ -157,7 +157,7 @@ static bool check_mask(const boost::asio::ip::address_v4&  netip,
     mLogDebug("Checking v4: network {}, mask {}, remote {}",
               netip.to_string(), mask.to_string(), ip.to_string());
 
-    return ((netip.to_ulong() & mask.to_ulong()) == (ip.to_ulong() & mask.to_ulong()));
+    return ((netip.to_uint() & mask.to_uint()) == (ip.to_uint() & mask.to_uint()));
 }
 
 static bool check_mask(const boost::asio::ip::address_v6& netip,

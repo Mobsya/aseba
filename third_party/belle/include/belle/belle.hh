@@ -814,7 +814,7 @@ public:
   // serialize path and query parameters to the target
   void params_serialize()
   {
-    std::string path {target().to_string()};
+    std::string path {target()};
 
     _path.clear();
     _path.emplace_back(path);
@@ -836,7 +836,7 @@ public:
   // parse the query parameters from the target
   void params_parse()
   {
-    std::string path {target().to_string()};
+    std::string path {target()};
 
     // separate the query params
     auto params = Detail::split(path, "?", 1);
@@ -1149,12 +1149,12 @@ private:
   public:
 
 
-    Websocket_Base(boost::asio::executor e, std::shared_ptr<Attr> const attr_,
+    Websocket_Base(net::io_context& io, std::shared_ptr<Attr> const attr_,
       Request&& req_, fns_on_websocket const& on_websocket_) :
       _attr {attr_},
       _ctx {static_cast<Derived&>(*this), std::move(req_), _attr->channels},
       _on_websocket {on_websocket_},
-      _strand {e}
+      _strand {io.get_executor()}
     {
     }
 
@@ -1232,14 +1232,17 @@ private:
         }
       );
 
-      derived().socket().async_accept_ex(_ctx.req,
+      derived().socket().set_option(websocket::stream_base::decorator(
         [&](auto& res)
         {
           for (auto const& e : _attr->http_headers)
           {
             res.insert(e.name_string(), e.value());
           }
-        },
+        })
+      );
+
+      derived().socket().async_accept(_ctx.req,
         net::bind_executor(_strand,
           [self = derived().shared_from_this()](error_code ec)
           {
@@ -1396,7 +1399,7 @@ private:
     std::shared_ptr<Attr> const _attr;
     Websocket_Ctx _ctx;
     fns_on_websocket const& _on_websocket;
-    net::strand<net::executor> _strand;
+    net::strand<net::io_context::executor_type> _strand;
     boost::beast::multi_buffer _buf;
     std::deque<std::shared_ptr<std::string const>> _que {};
   }; // class Websocket_Base
@@ -1409,7 +1412,7 @@ private:
 
     Websocket(tcp::socket&& socket_, std::shared_ptr<Attr> const attr_,
       Request&& req_, fns_on_websocket const& on_websocket_) :
-      Websocket_Base<Websocket> {socket_.get_executor(), attr_,
+      Websocket_Base<Websocket> {static_cast<net::io_context&>(socket_.get_executor().context()), attr_,
         std::move(req_), on_websocket_},
       _socket {std::move(socket_)}
     {
@@ -1469,7 +1472,7 @@ private:
 
     Websockets(Detail::ssl_stream<tcp::socket>&& socket_, std::shared_ptr<Attr> const attr_,
       Request&& req_, fns_on_websocket const& on_websocket_) :
-      Websocket_Base<Websockets> {socket_.get_executor(), attr_,
+      Websocket_Base<Websockets> {static_cast<net::io_context&>(socket_.get_executor().context()), attr_,
         std::move(req_), on_websocket_},
       _socket {std::move(socket_)}
     {
@@ -1579,7 +1582,7 @@ private:
         return 404;
       }
 
-      std::string path {_attr->public_dir + _ctx.req.target().to_string()};
+      std::string path {_attr->public_dir + std::string(_ctx.req.target())};
 
       if (path.back() == '/')
       {
@@ -1636,7 +1639,7 @@ private:
       std::regex_constants::match_flag_type const rx_flgs {std::regex_constants::match_not_null};
 
       // the request path
-      std::string path {_ctx.req.target().to_string()};
+      std::string path {_ctx.req.target()};
 
       // separate the query parameters
       auto params = Detail::split(path, "?", 1);
@@ -1802,7 +1805,7 @@ private:
     bool handle_websocket()
     {
       // the request path
-      std::string path {_ctx.req.target().to_string()};
+      std::string path {_ctx.req.target()};
 
       // separate the query parameters
       auto params = Detail::split(path, "?", 1);
@@ -1869,7 +1872,7 @@ private:
       }
 
       // check if socket has been upgraded or closed
-      if (_timer.expires_at() == (std::chrono::steady_clock::time_point::min)())
+      if (_timer.expiry() == (std::chrono::steady_clock::time_point::min)())
       {
         return;
       }
@@ -2943,7 +2946,7 @@ public:
       }
 
       // check if socket has been closed
-      if (_timer.expires_at() == (std::chrono::steady_clock::time_point::min)())
+      if (_timer.expiry() == (std::chrono::steady_clock::time_point::min)())
       {
         return;
       }

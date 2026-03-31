@@ -5,7 +5,6 @@ endif()
 find_package(OpenSSL REQUIRED)
 
 add_library(thymio-device-manager-lib STATIC
-    main.cpp
     log.h
     log.cpp
     common_types.h
@@ -147,7 +146,10 @@ if (MSVC)
 endif()
 
 add_executable(thymio-device-manager main.cpp)
-target_link_libraries(thymio-device-manager PUBLIC thymio-device-manager-lib)
+target_link_libraries(thymio-device-manager PUBLIC
+    thymio-device-manager-lib
+    Boost::program_options
+    Boost::filesystem)
 
 install(TARGETS thymio-device-manager RUNTIME DESTINATION bin)
 codesign(thymio-device-manager)

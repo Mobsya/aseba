@@ -125,7 +125,7 @@ void aseba_node_registery::set_ws_endpoint(const boost::asio::ip::tcp::endpoint&
 
 void aseba_node_registery::announce_on_zeroconf() {
     // Make sure we have entered the event loop before announcing ourself
-    boost::asio::post(boost::asio::get_associated_executor(this),
+    boost::asio::post(get_io_context().get_executor(),
                       boost::bind(&aseba_node_registery::do_announce_on_zeroconf, this));
 }
 

@@ -24,7 +24,7 @@ void aseba_endpoint::destroy() {
         return;
     mLogInfo("Destroying endpoint");
     std::for_each(std::begin(m_nodes), std::end(m_nodes), [](auto&& node) { node.second.node->disconnect(); });
-    boost::asio::post([ctx = &m_io_context]() {
+    boost::asio::post(m_io_context.get_executor(), [ctx = &m_io_context]() {
         auto& registery = boost::asio::use_service<aseba_node_registery>(*ctx);
         registery.unregister_expired_endpoints();
     });

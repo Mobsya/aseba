@@ -261,7 +261,7 @@ private:
 
     aseba_device m_endpoint;
     boost::asio::strand<boost::asio::io_context::executor_type> m_strand;
-    boost::asio::io_service& m_io_context;
+    boost::asio::io_context& m_io_context;
     endpoint_type m_endpoint_type;
     std::string m_endpoint_name;
     std::mutex m_msg_queue_lock;

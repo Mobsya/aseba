@@ -29,7 +29,7 @@ variables:
 - name: vpl3_url
   value: "https://github.com/Mobsya/vpl-web/releases/download/$(vpl3_version)/vpl3-thymio-suite.tar.gz"
 - name: vcpkg_commit
-  value: "456b97564391c78f0c61d8e8b617042aa7ae77bf"
+  value: "c3867e714dd3a51c272826eea77267876517ed99"
 - name: visual_bootstrapper
   value: "https://github.com/Mobsya/ci-data/releases/download/data/vs_enterprise.exe"
 - name: thonny_url

@@ -103,7 +103,7 @@ public:
         return m_endpoint;
     }
 
-    boost::asio::executor get_executor() {
+    boost::asio::any_io_executor get_executor() {
 #ifdef MOBSYA_TDM_ENABLE_SERIAL
         if(variant_ns::holds_alternative<usb_serial_port>(m_endpoint)) {
             return variant_ns::get<usb_serial_port>(m_endpoint).get_executor();

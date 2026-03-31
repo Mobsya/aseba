@@ -6,6 +6,7 @@
 #include <boost/exception/diagnostic_information.hpp>
 #include <boost/program_options/cmdline.hpp>
 #include <errno.h>
+#include <fstream>
 #include "log.h"
 #include <fmt/color.h>
 #include "interfaces.h"

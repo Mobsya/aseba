@@ -19,6 +19,7 @@
 #include <boost/asio.hpp>
 #define BOOST_PREDEF_DETAIL_ENDIAN_COMPAT_H
 #include <boost/endian/conversion.hpp>
+#include <cstring>
 #include <aseba/common/msg/msg.h>
 
 namespace mobsya {
@@ -362,8 +363,8 @@ namespace details {
             buffer.add(msg.source);
             buffer.add(msg.type);
             msg.serializeSpecific(buffer);
-            uint16_t& size = *(reinterpret_cast<uint16_t*>(buffer.rawData.data()));
-            size = boost::endian::native_to_little(static_cast<uint16_t>(buffer.rawData.size()) - 6);
+            const auto size = boost::endian::native_to_little(static_cast<uint16_t>(buffer.rawData.size()) - 6);
+            std::memcpy(buffer.rawData.data(), &size, sizeof(size));
             native_size_type res_size = 0;
             auto err = write(handle, buffer.rawData, res_size);
             flush(handle);
@@ -378,9 +379,13 @@ namespace details {
                 return err;
             }
             if(s == 8) {
-                auto msg_type = boost::endian::little_to_native(*reinterpret_cast<uint16_t*>(buffer + 4));
+                uint16_t msg_type = 0;
+                std::memcpy(&msg_type, buffer + 4, sizeof(msg_type));
+                msg_type = boost::endian::little_to_native(msg_type);
                 if(msg_type == ASEBA_MESSAGE_BOOTLOADER_ACK) {
-                    auto err = boost::endian::little_to_native(*reinterpret_cast<uint16_t*>(buffer + 6));
+                    uint16_t err = 0;
+                    std::memcpy(&err, buffer + 6, sizeof(err));
+                    err = boost::endian::little_to_native(err);
                     mLogInfo("ASEBA_MESSAGE_BOOTLOADER_ACK: 0x{:x}", err);
                     return {};
                 }
@@ -401,7 +406,9 @@ namespace details {
             }
             if(s < 6)
                 return 0;
-            auto msg_source = boost::endian::little_to_native(*reinterpret_cast<uint16_t*>(buffer + 2));
+            uint16_t msg_source = 0;
+            std::memcpy(&msg_source, buffer + 2, sizeof(msg_source));
+            msg_source = boost::endian::little_to_native(msg_source);
             return msg_source;
         }
 
