@@ -1,5 +1,7 @@
 #include "serialacceptor.h"
 #include <algorithm>
+#include <cctype>
+#include <cstring>
 #include <boost/asio.hpp>
 #include <boost/bind/bind.hpp>
 #include <boost/beast/core/bind_handler.hpp>
@@ -88,7 +90,25 @@ static std::string property_as_string(io_registry_entry_t ioRegistryEntry, const
     if(!cfstr || CFGetTypeID(cfstr) != CFStringGetTypeID()) {
         return {};
     }
-    std::string str(CFStringGetCStringPtr(CFStringRef(cfstr), kCFStringEncodingUTF8));
+
+    const auto string_ref = CFStringRef(cfstr);
+    if(const char* direct = CFStringGetCStringPtr(string_ref, kCFStringEncodingUTF8)) {
+        std::string str(direct);
+        str.erase(std::find_if(str.rbegin(), str.rend(), [](int ch) { return !std::isspace(ch); }).base(), str.end());
+        return str;
+    }
+
+    const auto length = CFStringGetLength(string_ref);
+    const auto max_size = CFStringGetMaximumSizeForEncoding(length, kCFStringEncodingUTF8);
+    if(max_size < 0) {
+        return {};
+    }
+
+    std::string str(static_cast<std::size_t>(max_size) + 1, '\0');
+    if(!CFStringGetCString(string_ref, str.data(), static_cast<CFIndex>(str.size()), kCFStringEncodingUTF8)) {
+        return {};
+    }
+    str.resize(std::strlen(str.c_str()));
     str.erase(std::find_if(str.rbegin(), str.rend(), [](int ch) { return !std::isspace(ch); }).base(), str.end());
     return str;
 }
