@@ -31,13 +31,13 @@ void usb_acceptor_service::free_device(const libusb_device* dev) {
     auto it = std::find(m_known_devices.begin(), m_known_devices.end(), dev);
     if(it != m_known_devices.end())
         m_known_devices.erase(it);
-    m_active_timer.expires_from_now(boost::posix_time::milliseconds(500));
+    m_active_timer.expires_after(std::chrono::milliseconds(500));
     m_active_timer.async_wait(boost::asio::bind_executor(
         m_strand, boost::bind(&usb_acceptor_service::handle_request_by_active_enumeration, this)));
 }
 
 void usb_acceptor_service::register_request(request&) {
-    m_active_timer.expires_from_now(boost::posix_time::seconds(1));
+    m_active_timer.expires_after(std::chrono::seconds(1));
     m_active_timer.async_wait(boost::asio::bind_executor(
         m_strand, boost::bind(&usb_acceptor_service::on_active_timer, this, boost::placeholders::_1)));
 }
@@ -48,7 +48,7 @@ void usb_acceptor_service::on_active_timer(const boost::system::error_code& ec) 
     std::unique_lock<std::mutex> lock(m_req_mutex);
     this->handle_request_by_active_enumeration();
     if(!m_requests.empty()) {
-        m_active_timer.expires_from_now(boost::posix_time::seconds(1));  // :(
+        m_active_timer.expires_after(std::chrono::seconds(1));  // :(
         m_active_timer.async_wait(boost::asio::bind_executor(
             m_strand, boost::bind(&usb_acceptor_service::on_active_timer, this, boost::placeholders::_1)));
     }

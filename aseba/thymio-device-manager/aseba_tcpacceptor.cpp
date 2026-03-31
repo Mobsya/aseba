@@ -27,8 +27,7 @@ aseba_tcp_acceptor::aseba_tcp_acceptor(boost::asio::io_context& io_context)
     , m_iocontext(io_context)
     , m_stopped(false)
     , m_contact("aseba")
-    , m_monitor(make_aware_monitor_service(m_monitor_ctx))
-    , m_active_timer(io_context) {
+    , m_monitor(make_aware_monitor_service(m_monitor_ctx)) {
 
     if(m_monitor)
         m_monitor_thread = std::thread(boost::bind(&aseba_tcp_acceptor::monitor, this));

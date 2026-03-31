@@ -7,7 +7,6 @@
 #include <optional>
 #include <queue>
 #include <thread>
-#include <boost/asio/deadline_timer.hpp>
 
 namespace mobsya {
 class aseba_endpoint;
@@ -44,7 +43,6 @@ private:
     std::map<const aseba_device*, aware::contact> m_known_contacts;
 
     std::mutex m_endpoints_mutex;
-    boost::asio::deadline_timer m_active_timer;
 };
 
 

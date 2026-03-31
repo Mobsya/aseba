@@ -147,8 +147,8 @@ void aseba_node_registery::on_announce_complete(const boost::system::error_code&
 
     // Refresh the zeroconf info every few seconds in case they get lost
     // or corrupted.
-    auto timer = std::make_shared<boost::asio::deadline_timer>(get_io_context());
-    timer->expires_from_now(boost::posix_time::seconds(5));
+    auto timer = std::make_shared<boost::asio::steady_timer>(get_io_context());
+    timer->expires_after(std::chrono::seconds(5));
     auto cb = boost::asio::bind_executor(get_io_context().get_executor(), [timer, this](const boost::system::error_code& ec) {
         do_announce_on_zeroconf();
     });

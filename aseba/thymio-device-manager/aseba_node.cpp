@@ -365,7 +365,7 @@ void aseba_node::set_vm_execution_state(vm_execution_state_command state, write_
 
 void aseba_node::schedule_execution_state_update() {
     request_execution_state();
-    m_status_timer.expires_from_now(boost::posix_time::seconds(1));
+    m_status_timer.expires_after(std::chrono::seconds(1));
     std::weak_ptr<aseba_node> ptr = shared_from_this();
     m_status_timer.async_wait([ptr](boost::system::error_code ec) {
         if(ec)
@@ -669,7 +669,7 @@ void aseba_node::request_device_info() {
     }
     write_message(std::make_shared<Aseba::GetDeviceInfo>(native_id(), DEVICE_INFO_UUID));
 
-    m_resend_timer.expires_from_now(boost::posix_time::seconds(1));
+    m_resend_timer.expires_after(std::chrono::seconds(1));
     m_resend_timer.async_wait([ptr = weak_from_this()](boost::system::error_code ec) {
         if(ec)
             return;
@@ -798,8 +798,8 @@ variables_map aseba_node::variables() const {
     return map;
 }
 
-void aseba_node::schedule_variables_update(boost::posix_time::time_duration delay) {
-    m_variables_timer.expires_from_now(delay);
+void aseba_node::schedule_variables_update(std::chrono::steady_clock::duration delay) {
+    m_variables_timer.expires_after(delay);
     std::weak_ptr<aseba_node> ptr = shared_from_this();
     m_variables_timer.async_wait([ptr](boost::system::error_code ec) {
         if(ec)
@@ -816,7 +816,7 @@ void aseba_node::schedule_variables_update(boost::posix_time::time_duration dela
         // every 100ms or so
         // However, the packet might be dropped, so this is a fail safe to make
         // sure we ask for variables at least once every second
-        that->schedule_variables_update(boost::posix_time::seconds(1));
+        that->schedule_variables_update(std::chrono::seconds(1));
     });
 }
 
@@ -1006,7 +1006,7 @@ void aseba_node::request_next_description_fragment() {
     write_message(std::make_unique<Aseba::GetNodeDescriptionFragment>(fragment, m_id));
 
     // retrigger a description fragment message in case it's dropped by the wireless key
-    m_resend_timer.expires_from_now(boost::posix_time::seconds(1));
+    m_resend_timer.expires_after(std::chrono::seconds(1));
     m_resend_timer.async_wait([ptr = weak_from_this()](boost::system::error_code ec) {
         if(ec)
             return;

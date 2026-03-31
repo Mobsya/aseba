@@ -73,7 +73,7 @@ void aseba_endpoint::start() {
     // A newly connected thymio may not be ready yet
     // Delay asking for its node id to let it start up the vm
     // otherwhise it may never get our request.
-    schedule_send_ping(boost::posix_time::milliseconds(200));
+    schedule_send_ping(std::chrono::milliseconds(200));
 
     read_aseba_message();
 
@@ -247,12 +247,12 @@ void aseba_endpoint::on_event(const Aseba::UserMessage& event, const Aseba::Even
 }
 
 
-void aseba_endpoint::schedule_send_ping(boost::posix_time::time_duration delay) {
+void aseba_endpoint::schedule_send_ping(std::chrono::steady_clock::duration delay) {
     if(is_rebooting())
         return;
 
-    auto timer = std::make_shared<boost::asio::deadline_timer>(m_io_context);
-    timer->expires_from_now(delay);
+    auto timer = std::make_shared<boost::asio::steady_timer>(m_io_context);
+    timer->expires_after(delay);
     std::weak_ptr<aseba_endpoint> ptr = this->shared_from_this();
     auto cb = boost::asio::bind_executor(m_strand, [timer, ptr](const boost::system::error_code& ec) {
         auto that = ptr.lock();
@@ -275,12 +275,12 @@ void aseba_endpoint::schedule_send_ping(boost::posix_time::time_duration delay) 
     timer->async_wait(std::move(cb));
 }
 
-void aseba_endpoint::schedule_nodes_health_check(boost::posix_time::time_duration delay) {
+void aseba_endpoint::schedule_nodes_health_check(std::chrono::steady_clock::duration delay) {
     if(m_upgrading_firmware)
         return;
 
-    auto timer = std::make_shared<boost::asio::deadline_timer>(m_io_context);
-    timer->expires_from_now(delay);
+    auto timer = std::make_shared<boost::asio::steady_timer>(m_io_context);
+    timer->expires_after(delay);
     std::weak_ptr<aseba_endpoint> ptr = this->shared_from_this();
     auto cb = boost::asio::bind_executor(m_strand, [this, timer, ptr](const boost::system::error_code&) {
         auto that = ptr.lock();

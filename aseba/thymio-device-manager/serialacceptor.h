@@ -1,7 +1,7 @@
 #pragma once
 #include <boost/asio/io_context.hpp>
 #include <boost/asio/basic_io_object.hpp>
-#include <boost/asio/deadline_timer.hpp>
+#include <boost/asio/steady_timer.hpp>
 #include <boost/asio/strand.hpp>
 #include <boost/asio/serial_port.hpp>
 #include <boost/asio/post.hpp>
@@ -77,7 +77,7 @@ private:
     bool handle_request(udev_device* dev, request& r);
     void async_wait();
 #endif
-    boost::asio::deadline_timer m_active_timer;
+    boost::asio::steady_timer m_active_timer;
     void handle_request_by_active_enumeration();
     void on_active_timer(const boost::system::error_code&);
 

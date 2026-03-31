@@ -43,9 +43,9 @@ void aseba_device::free_endpoint() {
                            return;
 
 
-                       auto timer = std::make_shared<boost::asio::deadline_timer>(
+                       auto timer = std::make_shared<boost::asio::steady_timer>(
                            static_cast<boost::asio::io_context&>(get_executor().context()));
-                       timer->expires_from_now(boost::posix_time::milliseconds(500));
+                       timer->expires_after(std::chrono::milliseconds(500));
                        timer->async_wait([timer, path = d.device_path(), &ctx = get_executor().context()](auto ec) {
                            if(!ec)
                                boost::asio::use_service<serial_acceptor_service>(ctx).free_device(path);

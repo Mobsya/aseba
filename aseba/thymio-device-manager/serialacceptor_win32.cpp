@@ -42,7 +42,7 @@ void serial_acceptor_service::free_device(const std::string& s) {
 
 
 void serial_acceptor_service::register_request(request& r) {
-    m_active_timer.expires_from_now(boost::posix_time::millisec(1));
+    m_active_timer.expires_after(std::chrono::milliseconds(1));
     m_active_timer.async_wait(boost::asio::bind_executor(
         m_strand, boost::bind(&serial_acceptor_service::on_active_timer, this, boost::placeholders::_1)));
 }
@@ -53,7 +53,7 @@ void serial_acceptor_service::on_active_timer(const boost::system::error_code& e
     std::unique_lock<std::mutex> lock(m_req_mutex);
     this->handle_request_by_active_enumeration();
     if(!m_requests.empty()) {
-        m_active_timer.expires_from_now(boost::posix_time::seconds(1));  // :(
+        m_active_timer.expires_after(std::chrono::seconds(1));  // :(
         m_active_timer.async_wait(boost::asio::bind_executor(
             m_strand, boost::bind(&serial_acceptor_service::on_active_timer, this, boost::placeholders::_1)));
     }

@@ -1,9 +1,10 @@
 #pragma once
 #include <memory>
 #include <mutex>
+#include <chrono>
 #include <boost/asio/post.hpp>
 #include <boost/asio/io_context.hpp>
-#include <boost/asio/deadline_timer.hpp>
+#include <boost/asio/steady_timer.hpp>
 #include <atomic>
 #include <aseba/flatbuffers/thymio_generated.h>
 #include <boost/signals2.hpp>
@@ -196,7 +197,7 @@ private:
     void on_variables_message(const Aseba::Variables& msg);
     void on_variables_message(const Aseba::ChangedVariables& msg);
     void set_variables(uint16_t start, const std::vector<int16_t>& data, variables_map& vars);
-    void schedule_variables_update(boost::posix_time::time_duration delay = boost::posix_time::milliseconds(100));
+    void schedule_variables_update(std::chrono::steady_clock::duration delay = std::chrono::milliseconds(100));
     void on_execution_state_message(const Aseba::ExecutionStateChanged&);
     void on_vm_runtime_error(const Aseba::Message&);
     void schedule_execution_state_update();
@@ -257,13 +258,13 @@ private:
             : name(name), start(start), size(size) {}
     };
     std::vector<aseba_vm_variable> m_variables;
-    boost::asio::deadline_timer m_variables_timer;
-    boost::asio::deadline_timer m_status_timer;
+    boost::asio::steady_timer m_variables_timer;
+    boost::asio::steady_timer m_status_timer;
     variables_watch_signal_t m_variables_changed_signal;
     events_watch_signal_t m_events_signal;
     vm_state_watch_signal_t m_vm_state_watch_signal;
     std::atomic<bool> m_resend_all_variables = true;
-    boost::asio::deadline_timer m_resend_timer;
+    boost::asio::steady_timer m_resend_timer;
 
 
     unsigned line_from_pc(unsigned pc) const;

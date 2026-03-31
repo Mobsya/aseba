@@ -951,7 +951,7 @@ void sendBytecode(std::vector<std::unique_ptr<Message> >& messagesVector, uint16
         setBytecodeMessage->bytecode.resize(bytecodePayloadSize);
         copy(bytecode.begin() + bytecodeStart, bytecode.begin() + bytecodeStart + bytecodePayloadSize,
              setBytecodeMessage->bytecode.begin());
-        messagesVector.push_back(move(setBytecodeMessage));
+        messagesVector.push_back(std::move(setBytecodeMessage));
 
         bytecodeStart += bytecodePayloadSize;
         bytecodeCount -= bytecodePayloadSize;
@@ -961,7 +961,7 @@ void sendBytecode(std::vector<std::unique_ptr<Message> >& messagesVector, uint16
         auto setBytecodeMessage = make_unique<SetBytecode>(dest, bytecodeStart);
         setBytecodeMessage->bytecode.resize(bytecodeCount);
         copy(bytecode.begin() + bytecodeStart, bytecode.end(), setBytecodeMessage->bytecode.begin());
-        messagesVector.push_back(move(setBytecodeMessage));
+        messagesVector.push_back(std::move(setBytecodeMessage));
     }
 }
 
@@ -976,7 +976,7 @@ void sendBytecode(std::vector<std::shared_ptr<Message> >& messagesVector, uint16
         setBytecodeMessage->bytecode.resize(bytecodePayloadSize);
         copy(bytecode.begin() + bytecodeStart, bytecode.begin() + bytecodeStart + bytecodePayloadSize,
              setBytecodeMessage->bytecode.begin());
-        messagesVector.push_back(move(setBytecodeMessage));
+        messagesVector.push_back(std::move(setBytecodeMessage));
 
         bytecodeStart += bytecodePayloadSize;
         bytecodeCount -= bytecodePayloadSize;
@@ -986,7 +986,7 @@ void sendBytecode(std::vector<std::shared_ptr<Message> >& messagesVector, uint16
         auto setBytecodeMessage = make_shared<SetBytecode>(dest, bytecodeStart);
         setBytecodeMessage->bytecode.resize(bytecodeCount);
         copy(bytecode.begin() + bytecodeStart, bytecode.end(), setBytecodeMessage->bytecode.begin());
-        messagesVector.push_back(move(setBytecodeMessage));
+        messagesVector.push_back(std::move(setBytecodeMessage));
     }
 }
 

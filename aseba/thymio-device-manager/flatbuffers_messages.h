@@ -7,26 +7,26 @@
 #include "aseba_node_registery.h"
 #include "property_flexbuffer.h"
 #include <aseba/flatbuffers/fb_message_ptr.h>
+#include <cstdio>
 
 namespace mobsya {
 
 using vm_language = fb::ProgrammingLanguage;
 
-inline tagged_detached_flatbuffer create_save_response(uint32_t request_id,const aseba_node_registery::node_id& id, std::vector<uint16_t> bytecode ) {
+inline tagged_detached_flatbuffer create_save_response(uint32_t request_id, const aseba_node_registery::node_id& id,
+                                                       std::vector<uint16_t> bytecode) {
     flatbuffers::FlatBufferBuilder fb;
-   
+
     std::string result_string;
-    for(auto i = 0 ; i < bytecode.size() ; i++){
-        char interm[5] = {0x00000};
-        if(i<4)
-            sprintf(interm,"%02x",bytecode[i]);
-        else
-            sprintf(interm,"%04x",bytecode[i]);
+    for(std::size_t i = 0; i < bytecode.size(); i++) {
+        char interm[5] = {};
+        const auto* format = i < 4 ? "%02x" : "%04x";
+        std::snprintf(interm, sizeof(interm), format, bytecode[i]);
         result_string.append(interm);
     }
 
-    auto offset = mobsya::fb::CreateSaveBytecode(fb, request_id, id.fb(fb),fb.CreateString(result_string));
-        
+    auto offset = mobsya::fb::CreateSaveBytecode(fb, request_id, id.fb(fb), fb.CreateString(result_string));
+
     return wrap_fb(fb, offset);
 }
 
@@ -68,9 +68,11 @@ inline tagged_detached_flatbuffer create_compilation_result_response(uint32_t re
                                                                  result.error->line, result.error->colum);
         return wrap_fb(fb, offset);
     }
-    auto offset = mobsya::fb::CreateCompilationResultSuccess(
-        fb, request_id, uint32_t(result.result->bytecode_size), uint32_t(result.result->bytecode_total_size), uint32_t(result.result->variables_size),
-        uint32_t(result.result->variables_total_size));
+    auto offset =
+        mobsya::fb::CreateCompilationResultSuccess(fb, request_id, uint32_t(result.result->bytecode_size),
+                                                   uint32_t(result.result->bytecode_total_size),
+                                                   uint32_t(result.result->variables_size),
+                                                   uint32_t(result.result->variables_total_size));
     return wrap_fb(fb, offset);
 }
 

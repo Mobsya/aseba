@@ -1,7 +1,7 @@
 #pragma once
 #include <boost/asio/io_context.hpp>
 #include <boost/asio/basic_io_object.hpp>
-#include <boost/asio/deadline_timer.hpp>
+#include <boost/asio/steady_timer.hpp>
 #include <boost/asio/strand.hpp>
 #include <boost/signals2.hpp>
 #include <libusb/libusb.h>
@@ -70,7 +70,7 @@ private:
     details::usb_context::ptr m_context;
     mutable std::mutex m_req_mutex;
     std::queue<request> m_requests;
-    boost::asio::deadline_timer m_active_timer;
+    boost::asio::steady_timer m_active_timer;
     std::vector<libusb_device*> m_known_devices;
     boost::asio::strand<boost::asio::io_context::executor_type> m_strand;
     bool m_paused = false;

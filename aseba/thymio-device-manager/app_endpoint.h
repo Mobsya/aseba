@@ -1,6 +1,7 @@
 #pragma once
 #include <boost/asio.hpp>
 #include <boost/beast.hpp>
+#include <chrono>
 #include <memory>
 #include <type_traits>
 #include <queue>
@@ -1061,7 +1062,7 @@ private:
     }
 
     void start_sending_pings() {
-        m_pings_timer.expires_from_now(boost::posix_time::milliseconds(2500));
+        m_pings_timer.expires_after(std::chrono::milliseconds(2500));
         m_pings_timer.async_wait([ptr = weak_from_this()](boost::system::error_code ec) {
             if(ec)
                 return;
@@ -1082,7 +1083,7 @@ private:
     }
 
     boost::asio::io_context& m_ctx;
-    boost::asio::deadline_timer m_pings_timer;
+    boost::asio::steady_timer m_pings_timer;
     std::queue<tagged_detached_flatbuffer> m_queue;
     std::unordered_map<aseba_node_registery::node_id, std::weak_ptr<aseba_node>, boost::hash<boost::uuids::uuid>>
         m_locked_nodes;

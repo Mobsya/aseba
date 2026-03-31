@@ -182,8 +182,8 @@ private:
         return it->second.node;
     }
 
-    void schedule_send_ping(boost::posix_time::time_duration delay = boost::posix_time::seconds(1));
-    void schedule_nodes_health_check(boost::posix_time::time_duration delay = boost::posix_time::seconds(5));
+    void schedule_send_ping(std::chrono::steady_clock::duration delay = std::chrono::seconds(1));
+    void schedule_nodes_health_check(std::chrono::steady_clock::duration delay = std::chrono::seconds(5));
 
 
     // Do not run pings / health check for usb-connected nodes
