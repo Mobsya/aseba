@@ -4,6 +4,36 @@ if(APPLE)
 endif()
 find_package(OpenSSL REQUIRED)
 
+if(NOT TARGET OpenSSL::SSL)
+    if(NOT OPENSSL_SSL_LIBRARY)
+        message(FATAL_ERROR "OpenSSL was found but no OpenSSL::SSL target or OPENSSL_SSL_LIBRARY was provided by CMake.")
+    endif()
+
+    add_library(OpenSSL::SSL UNKNOWN IMPORTED)
+    set_target_properties(OpenSSL::SSL PROPERTIES
+        IMPORTED_LOCATION "${OPENSSL_SSL_LIBRARY}")
+
+    if(OPENSSL_INCLUDE_DIR)
+        set_target_properties(OpenSSL::SSL PROPERTIES
+            INTERFACE_INCLUDE_DIRECTORIES "${OPENSSL_INCLUDE_DIR}")
+    endif()
+endif()
+
+if(NOT TARGET OpenSSL::Crypto)
+    if(NOT OPENSSL_CRYPTO_LIBRARY)
+        message(FATAL_ERROR "OpenSSL was found but no OpenSSL::Crypto target or OPENSSL_CRYPTO_LIBRARY was provided by CMake.")
+    endif()
+
+    add_library(OpenSSL::Crypto UNKNOWN IMPORTED)
+    set_target_properties(OpenSSL::Crypto PROPERTIES
+        IMPORTED_LOCATION "${OPENSSL_CRYPTO_LIBRARY}")
+
+    if(OPENSSL_INCLUDE_DIR)
+        set_target_properties(OpenSSL::Crypto PROPERTIES
+            INTERFACE_INCLUDE_DIRECTORIES "${OPENSSL_INCLUDE_DIR}")
+    endif()
+endif()
+
 add_library(thymio-device-manager-lib STATIC
     log.h
     log.cpp

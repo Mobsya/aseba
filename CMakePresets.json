@@ -1,0 +1,126 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 25,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "tdm-macos-base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Darwin"
+      },
+      "cacheVariables": {
+        "BUILD_SHARED_LIBS": "OFF",
+        "BUILD_TESTS": "OFF",
+        "BUILD_THYMIO_DEVICE_MANAGER_ONLY": "ON",
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "CMAKE_OSX_DEPLOYMENT_TARGET": "11.0",
+        "MOBSYA_TDM_USE_EXTERNAL_LIBUSB": "OFF"
+      }
+    },
+    {
+      "name": "tdm-macos-arm64",
+      "displayName": "TDM macOS arm64",
+      "description": "Configure a standalone thymio-device-manager build for Apple Silicon using /opt/homebrew OpenSSL.",
+      "inherits": "tdm-macos-base",
+      "cacheVariables": {
+        "CMAKE_INSTALL_PREFIX": "${sourceDir}/stage/tdm-macos-arm64",
+        "CMAKE_OSX_ARCHITECTURES": "arm64",
+        "OPENSSL_ROOT_DIR": "/opt/homebrew/opt/openssl@3"
+      }
+    },
+    {
+      "name": "tdm-macos-x86_64",
+      "displayName": "TDM macOS x86_64",
+      "description": "Configure a standalone thymio-device-manager build for Intel macOS using /usr/local OpenSSL.",
+      "inherits": "tdm-macos-base",
+      "cacheVariables": {
+        "CMAKE_INSTALL_PREFIX": "${sourceDir}/stage/tdm-macos-x86_64",
+        "CMAKE_OSX_ARCHITECTURES": "x86_64",
+        "OPENSSL_ROOT_DIR": "/usr/local/opt/openssl@3"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "tdm-macos-arm64",
+      "displayName": "Build TDM macOS arm64",
+      "configurePreset": "tdm-macos-arm64",
+      "targets": [
+        "thymio-device-manager",
+        "thymio2-firmware-upgrader"
+      ]
+    },
+    {
+      "name": "tdm-macos-arm64-install",
+      "displayName": "Install TDM macOS arm64",
+      "configurePreset": "tdm-macos-arm64",
+      "targets": [
+        "install"
+      ]
+    },
+    {
+      "name": "tdm-macos-x86_64",
+      "displayName": "Build TDM macOS x86_64",
+      "configurePreset": "tdm-macos-x86_64",
+      "targets": [
+        "thymio-device-manager",
+        "thymio2-firmware-upgrader"
+      ]
+    },
+    {
+      "name": "tdm-macos-x86_64-install",
+      "displayName": "Install TDM macOS x86_64",
+      "configurePreset": "tdm-macos-x86_64",
+      "targets": [
+        "install"
+      ]
+    }
+  ],
+  "workflowPresets": [
+    {
+      "name": "tdm-macos-arm64",
+      "displayName": "Configure, build, and install TDM macOS arm64",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "tdm-macos-arm64"
+        },
+        {
+          "type": "build",
+          "name": "tdm-macos-arm64"
+        },
+        {
+          "type": "build",
+          "name": "tdm-macos-arm64-install"
+        }
+      ]
+    },
+    {
+      "name": "tdm-macos-x86_64",
+      "displayName": "Configure, build, and install TDM macOS x86_64",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "tdm-macos-x86_64"
+        },
+        {
+          "type": "build",
+          "name": "tdm-macos-x86_64"
+        },
+        {
+          "type": "build",
+          "name": "tdm-macos-x86_64-install"
+        }
+      ]
+    }
+  ]
+}
