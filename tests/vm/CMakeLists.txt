@@ -5,6 +5,15 @@ add_executable(aseba-test-natives-count
 target_link_libraries(aseba-test-natives-count asebavm asebavmdummycallbacks asebacommon)
 add_test(NAME natives-count COMMAND aseba-test-natives-count)
 
+# tests for out-of-bounds accesses from out-of-range bytecode or requests
+add_executable(aseba-test-vm-bounds
+	aseba-test-vm-bounds.cpp
+)
+target_link_libraries(aseba-test-vm-bounds asebavm asebavmbuffer asebacommon)
+foreach(bound_test store-indirect load-indirect emit-oob emit-length sub-call event-address send-variables)
+	add_test(NAME vm-bounds-${bound_test} COMMAND aseba-test-vm-bounds ${bound_test})
+endforeach()
+
 # tests for bugs in VM
 #add_test(NAME bytecode-corrupted-on-reset-639 COMMAND asebatest --memcmp
 #	${CMAKE_CURRENT_SOURCE_DIR}/data/bytecode-corrupted-on-reset-639.dump ${CMAKE_CURRENT_SOURCE_DIR}/data/bytecode-corrupted-on-reset-639.txt)
