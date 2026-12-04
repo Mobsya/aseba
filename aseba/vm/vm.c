@@ -56,8 +56,13 @@ uint16_t AsebaVMGetEventAddress(AsebaVMState* vm, uint16_t event) {
     uint16_t eventVectorSize = vm->bytecode[0];
     uint16_t i;
 
+    // the event vector cannot span past the bytecode memory; the loop
+    // reads bytecode[i] and bytecode[i + 1]
+    if(eventVectorSize > vm->bytecodeSize)
+        eventVectorSize = vm->bytecodeSize;
+
     // look into event vectors and if event match execute corresponding bytecode
-    for(i = 1; i < eventVectorSize; i += 2)
+    for(i = 1; i + 1 < eventVectorSize; i += 2)
         if(vm->bytecode[i] == event)
             return vm->bytecode[i + 1];
     return 0;
@@ -253,8 +258,9 @@ void AsebaVMStep(AsebaVMState* vm) {
             arraySize = vm->bytecode[vm->pc + 1];
             variableIndex = vm->stack[vm->sp];
 
-            // check variable index
-            if(variableIndex >= arraySize) {
+            // check variable index and that the access stays inside the variables memory
+            if((variableIndex >= arraySize) ||
+                ((uint32_t)arrayIndex + (uint32_t)variableIndex >= vm->variablesSize)) {
                 uint16_t buffer[3];
                 buffer[0] = vm->pc;
                 buffer[1] = arraySize;
@@ -292,8 +298,9 @@ void AsebaVMStep(AsebaVMState* vm) {
             variableValue = vm->stack[vm->sp - 1];
             variableIndex = (uint16_t)vm->stack[vm->sp];
 
-            // check variable index
-            if(variableIndex >= arraySize) {
+            // check variable index and that the access stays inside the variables memory
+            if((variableIndex >= arraySize) ||
+                ((uint32_t)arrayIndex + (uint32_t)variableIndex >= vm->variablesSize)) {
                 uint16_t buffer[3];
                 buffer[0] = vm->pc;
                 buffer[1] = arraySize;
@@ -425,10 +432,19 @@ void AsebaVMStep(AsebaVMState* vm) {
             uint16_t start = vm->bytecode[vm->pc + 1];
             uint16_t length = vm->bytecode[vm->pc + 2];
 
+            // check that the event arguments are inside the variables memory,
+            // and that the message fits inside the send buffer.
+            // length is in words, ASEBA_MAX_EVENT_ARG_SIZE is in bytes.
+            if(((uint32_t)start + (uint32_t)length > vm->variablesSize) ||
+                (length > ASEBA_MAX_EVENT_ARG_COUNT)) {
 #ifdef ASEBA_ASSERT
-            if(length > ASEBA_MAX_EVENT_ARG_SIZE)
                 AsebaAssert(vm, ASEBA_ASSERT_EMIT_BUFFER_TOO_LONG);
 #endif
+                vm->flags = ASEBA_VM_STEP_BY_STEP_MASK;
+                if(AsebaVMErrorCB)
+                    AsebaVMErrorCB(vm, NULL);
+                break;
+            }
             AsebaSendMessageWords(vm, bytecode & 0x0fff, vm->variables + start, length);
 
             // increment PC
@@ -453,6 +469,18 @@ void AsebaVMStep(AsebaVMState* vm) {
             if(vm->sp + 1 >= vm->stackSize)
                 AsebaAssert(vm, ASEBA_ASSERT_STACK_OVERFLOW);
 #endif
+
+            // reject a destination past the bytecode memory at runtime,
+            // even when ASEBA_ASSERT is off; do not jump
+            if(dest >= vm->bytecodeSize) {
+#ifdef ASEBA_ASSERT
+                AsebaAssert(vm, ASEBA_ASSERT_OUT_OF_BYTECODE_BOUNDS);
+#endif
+                vm->flags = ASEBA_VM_STEP_BY_STEP_MASK;
+                if(AsebaVMErrorCB)
+                    AsebaVMErrorCB(vm, NULL);
+                break;
+            }
 
             // store return value on stack
             vm->stack[++vm->sp] = vm->pc + 1;

@@ -91,9 +91,18 @@ void AsebaSendVariables(AsebaVMState* vm, uint16_t start, uint16_t length) {
     uint16_t i;
 #ifndef ASEBA_LIMITED_MESSAGE_SIZE  // This is usefull with device that cannot send big packets
                                     // like Thymio Wireless module.
+    const uint16_t MAX_VARIABLES_PER_MESSAGE = (ASEBA_MAX_INNER_PACKET_SIZE - 4) / 2;
     buffer_pos = 0;
     buffer_add_uint16(ASEBA_MESSAGE_VARIABLES);
     buffer_add_uint16(start);
+    // clamp so the answer stays inside the declared variables memory
+    // and always fits in the fixed-size send buffer (header is 2 words)
+    if(start >= vm->variablesSize)
+        length = 0;
+    else if((uint32_t)start + (uint32_t)length > vm->variablesSize)
+        length = vm->variablesSize - start;
+    if(length > MAX_VARIABLES_PER_MESSAGE)
+        length = MAX_VARIABLES_PER_MESSAGE;
     for(i = start; i < start + length; i++)
         buffer_add_uint16(vm->variables[i]);
 
